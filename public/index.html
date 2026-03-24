@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI QA Agent — Dashboard</title>
+  <meta name="description" content="AI-powered QA Workflow Agent Dashboard — Plan, generate, and run tests from Jira stories">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #0a0e1a;
+      --bg-secondary: #111827;
+      --bg-card: #1a1f35;
+      --bg-card-hover: #222842;
+      --border: #2a2f48;
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #6366f1;
+      --accent-glow: rgba(99, 102, 241, 0.3);
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.12);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.12);
+      --yellow: #f59e0b;
+      --yellow-bg: rgba(245, 158, 11, 0.12);
+      --blue: #3b82f6;
+      --blue-bg: rgba(59, 130, 246, 0.12);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 4px 24px rgba(0,0,0,0.3);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background animation */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(99,102,241,0.06), transparent),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(16,185,129,0.04), transparent);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app { position: relative; z-index: 1; }
+
+    /* ── Header ─────────────────────────────────── */
+    .header {
+      background: rgba(17, 24, 39, 0.8);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header-brand .logo {
+      font-size: 28px;
+      filter: drop-shadow(0 0 8px var(--accent-glow));
+    }
+
+    .header-brand h1 {
+      font-size: 20px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #6366f1, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-brand .subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .header-status {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+
+    .status-pill .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    .dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.yellow { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+    .dot.red { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+    /* ── Main Layout ────────────────────────────── */
+    .main { display: flex; height: calc(100vh - 64px); }
+
+    .sidebar {
+      width: 380px;
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+    }
+
+    /* ── Sidebar ────────────────────────────────── */
+    .sidebar-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sidebar-header h2 {
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-secondary);
+    }
+
+    .refresh-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+
+    .refresh-btn:hover {
+      background: var(--bg-card-hover);
+      color: var(--text-primary);
+      border-color: var(--accent);
+    }
+
+    .issue-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+
+    .issue-card {
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 4px;
+      border: 1px solid transparent;
+    }
+
+    .issue-card:hover { background: var(--bg-card); border-color: var(--border); }
+    .issue-card.active { background: var(--bg-card); border-color: var(--accent); box-shadow: 0 0 20px var(--accent-glow); }
+
+    .issue-card .issue-key {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .issue-card .issue-summary {
+      font-size: 14px;
+      font-weight: 500;
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+
+    .issue-card .issue-meta {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 500;
+    }
+
+    .tag-status-done { background: var(--green-bg); color: var(--green); }
+    .tag-status-progress { background: var(--blue-bg); color: var(--blue); }
+    .tag-status-qa { background: var(--yellow-bg); color: var(--yellow); }
+    .tag-status-todo { background: rgba(100,116,139,0.15); color: var(--text-muted); }
+    .tag-priority-highest { background: var(--red-bg); color: var(--red); }
+    .tag-priority-high { background: rgba(249,115,22,0.12); color: #f97316; }
+    .tag-priority-medium { background: var(--yellow-bg); color: var(--yellow); }
+    .tag-type-bug { background: var(--red-bg); color: var(--red); }
+    .tag-type-story { background: var(--blue-bg); color: var(--blue); }
+
+    /* ── Content Area ───────────────────────────── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 16px;
+      color: var(--text-muted);
+    }
+
+    .empty-state .icon { font-size: 64px; opacity: 0.3; }
+    .empty-state h3 { font-size: 18px; font-weight: 600; }
+    .empty-state p { font-size: 14px; }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 24px;
+    }
+
+    .detail-header h2 { font-size: 24px; font-weight: 700; line-height: 1.3; max-width: 600px; }
+
+    .detail-header .issue-key-badge {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .action-buttons { display: flex; gap: 8px; flex-shrink: 0; }
+
+    .btn {
+      padding: 10px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: white;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px var(--accent-glow); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover { background: var(--bg-card-hover); border-color: var(--accent); }
+
+    /* ── Detail Sections ────────────────────────── */
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .detail-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .detail-card h4 {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .detail-card.full { grid-column: 1 / -1; }
+
+    .detail-card pre {
+      background: var(--bg-primary);
+      padding: 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .info-item { }
+    .info-item .label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+    .info-item .value { font-size: 14px; font-weight: 500; margin-top: 4px; }
+
+    /* ── Workflow Output ────────────────────────── */
+    .workflow-output {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-top: 16px;
+    }
+
+    .workflow-output h4 {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .workflow-steps {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      font-weight: 500;
+    }
+
+    .step.active { border-color: var(--accent); background: rgba(99,102,241,0.1); color: var(--accent); }
+    .step.done { border-color: var(--green); background: var(--green-bg); color: var(--green); }
+    .step.error { border-color: var(--red); background: var(--red-bg); color: var(--red); }
+
+    .output-log {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      font-size: 12px;
+      line-height: 1.8;
+      max-height: 500px;
+      overflow-y: auto;
+      color: var(--text-secondary);
+    }
+
+    .output-log .log-line { padding: 2px 0; }
+    .output-log .log-info { color: var(--blue); }
+    .output-log .log-success { color: var(--green); }
+    .output-log .log-error { color: var(--red); }
+    .output-log .log-warn { color: var(--yellow); }
+
+    /* ── Loading ────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Scrollbar ──────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+    /* ── Responsive ─────────────────────────────── */
+    @media (max-width: 768px) {
+      .main { flex-direction: column; height: auto; }
+      .sidebar { width: 100%; max-height: 40vh; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .header { padding: 12px 16px; }
+      .content { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-brand">
+        <span class="logo">🤖</span>
+        <div>
+          <h1>AI QA Agent</h1>
+          <span class="subtitle">Intelligent Test Automation</span>
+        </div>
+      </div>
+      <div class="header-status">
+        <div class="status-pill">
+          <span class="dot green" id="jiraStatus"></span>
+          <span>Jira: <strong id="jiraMode">—</strong></span>
+        </div>
+        <div class="status-pill">
+          <span class="dot yellow" id="llmStatus"></span>
+          <span>LLM: <strong id="llmProvider">—</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main -->
+    <div class="main">
+      <!-- Sidebar: Issue List -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <h2>📋 Jira Issues</h2>
+          <button class="refresh-btn" onclick="loadIssues()">↻ Refresh</button>
+        </div>
+        <div class="issue-list" id="issueList">
+          <div class="empty-state" style="padding: 40px 20px;">
+            <div class="spinner"></div>
+            <p>Loading issues...</p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Content: Issue Detail -->
+      <main class="content" id="content">
+        <div class="empty-state">
+          <div class="icon">🧪</div>
+          <h3>Select a Jira Issue</h3>
+          <p>Choose an issue from the sidebar to view details and run QA workflows</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '';
+    let currentIssue = null;
+
+    // ── Load Status ─────────────────────────────
+    async function loadStatus() {
+      try {
+        const res = await fetch(`${API_BASE}/api/status`);
+        const data = await res.json();
+
+        document.getElementById('jiraMode').textContent = data.config.jiraMode.toUpperCase();
+        document.getElementById('llmProvider').textContent = data.config.llmProvider;
+
+        const jiraDot = document.getElementById('jiraStatus');
+        jiraDot.className = `dot ${data.health.jira === 'connected' ? 'green' : 'red'}`;
+
+        const llmDot = document.getElementById('llmStatus');
+        llmDot.className = `dot ${data.health.llm === 'connected' ? 'green' : 'yellow'}`;
+      } catch (err) {
+        console.error('Failed to load status:', err);
+      }
+    }
+
+    // ── Load Issues ─────────────────────────────
+    async function loadIssues() {
+      const list = document.getElementById('issueList');
+      list.innerHTML = '<div class="empty-state" style="padding:40px 20px"><div class="spinner"></div><p>Loading...</p></div>';
+
+      try {
+        const res = await fetch(`${API_BASE}/api/jira/issues?maxResults=20`);
+        const data = await res.json();
+
+        if (!data.issues || data.issues.length === 0) {
+          list.innerHTML = '<div class="empty-state" style="padding:40px 20px"><p>No issues found</p></div>';
+          return;
+        }
+
+        list.innerHTML = data.issues.map(issue => {
+          const statusClass = getStatusClass(issue.fields.status);
+          const typeClass = issue.fields.issuetype.name === 'Bug' ? 'tag-type-bug' : 'tag-type-story';
+          const typeIcon = issue.fields.issuetype.name === 'Bug' ? '🐛' : '📖';
+          const priorityClass = getPriorityClass(issue.fields.priority.name);
+
+          return `
+            <div class="issue-card" onclick="selectIssue('${issue.key}')" id="card-${issue.key}">
+              <div class="issue-key">
+                ${typeIcon} ${issue.key}
+              </div>
+              <div class="issue-summary">${issue.fields.summary}</div>
+              <div class="issue-meta">
+                <span class="tag ${statusClass}">${issue.fields.status.name}</span>
+                <span class="tag ${priorityClass}">${issue.fields.priority.name}</span>
+                <span class="tag ${typeClass}">${issue.fields.issuetype.name}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        list.innerHTML = `<div class="empty-state" style="padding:40px 20px"><p style="color:var(--red)">Error: ${err.message}</p></div>`;
+      }
+    }
+
+    // ── Select Issue ────────────────────────────
+    async function selectIssue(key) {
+      // Update active state
+      document.querySelectorAll('.issue-card').forEach(c => c.classList.remove('active'));
+      document.getElementById(`card-${key}`)?.classList.add('active');
+
+      const content = document.getElementById('content');
+      content.innerHTML = '<div class="empty-state"><div class="spinner"></div><p>Loading issue...</p></div>';
+
+      try {
+        const res = await fetch(`${API_BASE}/api/jira/issues/${key}`);
+        const issue = await res.json();
+        currentIssue = issue;
+        renderIssueDetail(issue);
+      } catch (err) {
+        content.innerHTML = `<div class="empty-state"><p style="color:var(--red)">Error: ${err.message}</p></div>`;
+      }
+    }
+
+    // ── Render Detail ───────────────────────────
+    function renderIssueDetail(issue) {
+      const content = document.getElementById('content');
+      const statusClass = getStatusClass(issue.fields.status);
+      const typeIcon = issue.fields.issuetype.name === 'Bug' ? '🐛' : '📖';
+
+      content.innerHTML = `
+        <div class="detail-header">
+          <div>
+            <div class="issue-key-badge">${typeIcon} ${issue.key}</div>
+            <h2>${issue.fields.summary}</h2>
+          </div>
+          <div class="action-buttons">
+            <button class="btn btn-secondary" onclick="planTests('${issue.key}')">📋 Plan Tests</button>
+            <button class="btn btn-secondary" onclick="generateTests('${issue.key}')">⚙️ Generate Tests</button>
+            <button class="btn btn-primary" onclick="runWorkflow('${issue.key}')">🚀 Run Full Workflow</button>
+          </div>
+        </div>
+
+        <div class="detail-grid">
+          <div class="detail-card">
+            <h4>📊 Issue Details</h4>
+            <div class="info-grid">
+              <div class="info-item">
+                <div class="label">Status</div>
+                <div class="value"><span class="tag ${statusClass}">${issue.fields.status.name}</span></div>
+              </div>
+              <div class="info-item">
+                <div class="label">Priority</div>
+                <div class="value"><span class="tag ${getPriorityClass(issue.fields.priority.name)}">${issue.fields.priority.name}</span></div>
+              </div>
+              <div class="info-item">
+                <div class="label">Type</div>
+                <div class="value">${issue.fields.issuetype.name}</div>
+              </div>
+              <div class="info-item">
+                <div class="label">Assignee</div>
+                <div class="value">${issue.fields.assignee?.displayName || 'Unassigned'}</div>
+              </div>
+            </div>
+            ${issue.fields.labels?.length ? `
+              <div style="margin-top:12px">
+                <div class="label" style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Labels</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  ${issue.fields.labels.map(l => `<span class="tag" style="background:var(--bg-primary);color:var(--text-secondary);border:1px solid var(--border)">${l}</span>`).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="detail-card">
+            <h4>💬 Comments (${issue.comments?.length || 0})</h4>
+            <div style="max-height:200px;overflow-y:auto">
+              ${issue.comments?.length ? issue.comments.map(c => `
+                <div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)">
+                  <div style="font-size:12px;font-weight:600;color:var(--accent)">${c.author.displayName}</div>
+                  <div style="font-size:13px;margin-top:4px;color:var(--text-secondary)">${c.body.substring(0, 200)}</div>
+                </div>
+              `).join('') : '<p style="color:var(--text-muted);font-size:13px">No comments</p>'}
+            </div>
+          </div>
+
+          ${issue.fields.description ? `
+          <div class="detail-card full">
+            <h4>📝 Description</h4>
+            <pre>${issue.fields.description}</pre>
+          </div>
+          ` : ''}
+
+          ${issue.acceptanceCriteria ? `
+          <div class="detail-card full">
+            <h4>✅ Acceptance Criteria</h4>
+            <pre>${issue.acceptanceCriteria}</pre>
+          </div>
+          ` : ''}
+        </div>
+
+        <div id="workflowOutput"></div>
+      `;
+    }
+
+    // ── Workflow Actions ────────────────────────
+    async function runWorkflow(issueKey) {
+      const output = document.getElementById('workflowOutput');
+      output.innerHTML = `
+        <div class="workflow-output">
+          <h4>🚀 Running Full Workflow for ${issueKey}</h4>
+          <div class="workflow-steps">
+            <span class="step active" id="step-plan">📋 Plan</span>
+            <span class="step" id="step-generate">⚙️ Generate</span>
+            <span class="step" id="step-run">▶️ Run</span>
+            <span class="step" id="step-analyze">🔍 Analyze</span>
+            <span class="step" id="step-report">📝 Report</span>
+          </div>
+          <div class="output-log" id="outputLog">
+            <div class="log-line log-info">▶ Starting workflow for ${issueKey}...</div>
+            <div class="log-line"><div class="spinner"></div> Processing... This may take a minute.</div>
+          </div>
+        </div>
+      `;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/workflow/run`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ issueKey, options: { skipRun: true } }),
+        });
+        const result = await res.json();
+        renderWorkflowResult(result);
+      } catch (err) {
+        addLog('error', `❌ Workflow failed: ${err.message}`);
+      }
+    }
+
+    async function planTests(issueKey) {
+      const output = document.getElementById('workflowOutput');
+      output.innerHTML = `
+        <div class="workflow-output">
+          <h4>📋 Planning Tests for ${issueKey}</h4>
+          <div class="output-log" id="outputLog">
+            <div class="log-line log-info">▶ Generating test plan...</div>
+            <div class="log-line"><div class="spinner"></div> Processing...</div>
+          </div>
+        </div>
+      `;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/workflow/plan`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ issueKey }),
+        });
+        const plan = await res.json();
+        renderTestPlan(plan);
+      } catch (err) {
+        addLog('error', `❌ Failed: ${err.message}`);
+      }
+    }
+
+    async function generateTests(issueKey) {
+      const output = document.getElementById('workflowOutput');
+      output.innerHTML = `
+        <div class="workflow-output">
+          <h4>⚙️ Generating Tests for ${issueKey}</h4>
+          <div class="output-log" id="outputLog">
+            <div class="log-line log-info">▶ Planning & generating test code...</div>
+            <div class="log-line"><div class="spinner"></div> Processing... This may take a minute.</div>
+          </div>
+        </div>
+      `;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/workflow/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ issueKey }),
+        });
+        const result = await res.json();
+        renderGeneratedTests(result);
+      } catch (err) {
+        addLog('error', `❌ Failed: ${err.message}`);
+      }
+    }
+
+    // ── Render Results ──────────────────────────
+    function renderWorkflowResult(result) {
+      const log = document.getElementById('outputLog');
+      if (!log) return;
+
+      const steps = ['plan', 'generate', 'run', 'analyze', 'report'];
+      steps.forEach(s => {
+        const el = document.getElementById(`step-${s}`);
+        if (el) el.className = `step ${result.status === 'failed' ? 'error' : 'done'}`;
+      });
+
+      log.innerHTML = `
+        <div class="log-line log-success">✅ Workflow ${result.status} — ${result.duration}ms</div>
+        <div class="log-line log-info">📋 Test Plan: ${result.testPlan.totalScenarios} scenarios</div>
+        <div class="log-line log-info">⚙️ Generated: ${result.generatedTests.length} test files</div>
+        ${result.testPlan.scenarios.map(s => `
+          <div class="log-line">   • ${s.id}: ${s.name} [${s.type}] (${s.priority})</div>
+        `).join('')}
+        ${result.testPlan.riskAreas?.length ? `
+          <div class="log-line log-warn">⚠️ Risk Areas:</div>
+          ${result.testPlan.riskAreas.map(r => `<div class="log-line">   • ${r}</div>`).join('')}
+        ` : ''}
+      `;
+    }
+
+    function renderTestPlan(plan) {
+      const log = document.getElementById('outputLog');
+      if (!log) return;
+
+      log.innerHTML = `
+        <div class="log-line log-success">✅ Test Plan Generated — ${plan.totalScenarios} scenarios</div>
+        ${plan.scenarios.map(s => `
+          <div class="log-line">
+            ${s.priority === 'critical' ? '🔴' : s.priority === 'high' ? '🟠' : '🟡'}
+            <strong>${s.id}:</strong> ${s.name} [${s.type}]
+          </div>
+          <div class="log-line" style="padding-left:24px;color:var(--text-muted)">${s.description}</div>
+        `).join('')}
+        ${plan.riskAreas?.length ? `
+          <div class="log-line log-warn" style="margin-top:8px">⚠️ Risk Areas:</div>
+          ${plan.riskAreas.map(r => `<div class="log-line" style="padding-left:12px">• ${r}</div>`).join('')}
+        ` : ''}
+      `;
+    }
+
+    function renderGeneratedTests(result) {
+      const log = document.getElementById('outputLog');
+      if (!log) return;
+
+      log.innerHTML = `
+        <div class="log-line log-success">✅ Generated ${result.generatedTests.length} test files</div>
+        ${result.generatedTests.map(t => `
+          <div class="log-line log-info">📝 ${t.filename} (${t.testType})</div>
+          <pre style="margin:8px 0 16px;padding:12px;background:var(--bg-secondary);border-radius:8px;font-size:11px;max-height:200px;overflow:auto;border:1px solid var(--border)">${escapeHtml(t.code)}</pre>
+        `).join('')}
+      `;
+    }
+
+    function addLog(type, message) {
+      const log = document.getElementById('outputLog');
+      if (log) {
+        log.innerHTML += `<div class="log-line log-${type}">${message}</div>`;
+        log.scrollTop = log.scrollHeight;
+      }
+    }
+
+    // ── Helpers ─────────────────────────────────
+    function getStatusClass(status) {
+      const name = status.name.toLowerCase();
+      if (name.includes('done')) return 'tag-status-done';
+      if (name.includes('progress')) return 'tag-status-progress';
+      if (name.includes('qa') || name.includes('review')) return 'tag-status-qa';
+      return 'tag-status-todo';
+    }
+
+    function getPriorityClass(priority) {
+      switch (priority.toLowerCase()) {
+        case 'highest': return 'tag-priority-highest';
+        case 'high': return 'tag-priority-high';
+        case 'medium': return 'tag-priority-medium';
+        default: return '';
+      }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // ── Init ────────────────────────────────────
+    loadStatus();
+    loadIssues();
+  </script>
+</body>
+</html>
